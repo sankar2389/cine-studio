@@ -1,0 +1,25 @@
+{
+  "name": "desktop",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/desktop/src",
+  "projectType": "application",
+  "targets": {
+    "serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "electron apps/desktop/src/main/index.js",
+        "env": {
+          "CINE_WEB_URL": "http://localhost:3000",
+          "CINE_API_URL": "http://localhost:4000"
+        }
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "electron-builder --config apps/desktop/electron-builder.yml"
+      }
+    }
+  },
+  "tags": ["scope:desktop"]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "mcp",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/mcp/src",
+  "projectType": "application",
+  "targets": {
+    "build": {
+      "executor": "@nx/js:tsc",
+      "outputs": ["{options.outputPath}"],
+      "options": {
+        "outputPath": "dist/apps/mcp",
+        "main": "apps/mcp/src/main.ts",
+        "tsConfig": "apps/mcp/tsconfig.app.json"
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "ts-node --project apps/mcp/tsconfig.app.json apps/mcp/src/main.ts",
+        "env": { "CINE_API_URL": "http://localhost:4000" }
+      }
+    }
+  },
+  "tags": ["scope:mcp"]
+}

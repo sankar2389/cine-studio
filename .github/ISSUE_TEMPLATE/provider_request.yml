@@ -1,0 +1,67 @@
+name: AI provider request
+description: Ask us to add a new AI provider adapter (image / video / audio / LLM)
+labels: [provider, enhancement, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Provider adapters are small — usually one file. If you have time, consider
+        opening a PR yourself; see [CONTRIBUTING.md → Adding a new AI provider](../../CONTRIBUTING.md#adding-a-new-ai-provider).
+
+  - type: input
+    id: provider_name
+    attributes:
+      label: Provider name
+      placeholder: "Wavespeed, Sora 2, Krea, Midjourney v8, …"
+    validations:
+      required: true
+
+  - type: input
+    id: docs_url
+    attributes:
+      label: API docs URL
+      placeholder: "https://example.ai/docs/api"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: capability
+    attributes:
+      label: Capability
+      multiple: true
+      options:
+        - TEXT (LLM)
+        - IMAGE (text → image)
+        - IMAGE_EDIT
+        - IMAGE_TO_IMAGE
+        - IMAGE_TO_VIDEO
+        - TEXT_TO_VIDEO
+        - VIDEO_TO_VIDEO
+        - AUDIO / TTS / Music / SFX
+        - VOICE_CLONE
+    validations:
+      required: true
+
+  - type: textarea
+    id: standout
+    attributes:
+      label: Why this one
+      description: What can it do that the 21 providers we already have can't?
+    validations:
+      required: true
+
+  - type: input
+    id: pricing
+    attributes:
+      label: Pricing
+      placeholder: "$0.04 / image, or self-hosted / free, or per-second of video"
+
+  - type: checkboxes
+    id: auth
+    attributes:
+      label: Auth model
+      options:
+        - label: API key only (Bearer token in header)
+        - label: OAuth (Cine Studio would need a flow)
+        - label: Self-hosted (URL + optional key)
+        - label: Per-user (BYO key in UI rather than env var)

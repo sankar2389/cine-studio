@@ -1,0 +1,36 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "rootDir": ".",
+    "sourceMap": true,
+    "declaration": false,
+    "moduleResolution": "node",
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "importHelpers": true,
+    "target": "ES2021",
+    "module": "esnext",
+    "lib": ["ES2021", "dom"],
+    "skipLibCheck": true,
+    "skipDefaultLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@cine-studio/shared-types": ["libs/shared/types/src/index.ts"],
+      "@cine-studio/shared-auth": ["libs/shared/auth/src/index.ts"],
+      "@cine-studio/shared-database": ["libs/shared/database/src/index.ts"],
+      "@cine-studio/shared-ui": ["libs/shared/ui/src/index.ts"],
+      "@cine-studio/shared-utils": ["libs/shared/utils/src/index.ts"],
+      "@cine-studio/shared-ai": ["libs/shared/ai/src/index.ts"],
+      "src/*": ["apps/api/src/*"],
+      "@app/*": ["apps/api/src/*"],
+      "@common/*": ["apps/api/src/common/*"],
+      "@config/*": ["apps/api/src/configs/*"],
+      "@modules/*": ["apps/api/src/modules/*"],
+      "@router/*": ["apps/api/src/router/*"],
+      "@worker/*": ["apps/api/src/worker/*"]
+    }
+  },
+  "exclude": ["node_modules", "tmp"]
+}

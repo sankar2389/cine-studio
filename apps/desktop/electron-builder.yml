@@ -1,0 +1,35 @@
+appId: com.cinestudio.desktop
+productName: Cine Studio
+copyright: Copyright © 2026 Cine Studio
+
+directories:
+  output: dist/packages/desktop
+  buildResources: apps/desktop/resources
+
+files:
+  - apps/desktop/src/**/*
+  - apps/desktop/resources/**/*
+
+win:
+  target:
+    - nsis
+  icon: apps/desktop/resources/icon.ico
+
+mac:
+  target:
+    - dmg
+  icon: apps/desktop/resources/icon.icns
+  category: public.app-category.video
+
+linux:
+  target:
+    - AppImage
+    - deb
+  icon: apps/desktop/resources/icon.png
+  category: AudioVideo
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true

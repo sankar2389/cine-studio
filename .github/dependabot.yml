@@ -1,0 +1,78 @@
+# Dependabot config — https://docs.github.com/en/code-security/dependabot/dependabot-version-updates
+#
+# Strategy:
+#   - Weekly cadence (Monday mornings) so PR review isn't every-other-day churn
+#   - Group all minor + patch bumps together — Dependabot creates one PR per
+#     group instead of 30 PRs per Monday
+#   - Major bumps still get their own PR so the reviewer can think about them
+#   - Ignore Prisma majors — we pin to 6.19.x because 7.x requires Node ≥ 20.19
+
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 10
+    versioning-strategy: increase
+    labels: [deps]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+        exclude-patterns:
+          - '@prisma/*'
+          - 'prisma'
+      lexical:
+        patterns:
+          - 'lexical'
+          - '@lexical/*'
+      lucide:
+        patterns:
+          - 'lucide-react'
+      nest:
+        patterns:
+          - '@nestjs/*'
+          - '@nx/*'
+          - 'nx'
+      react-stack:
+        patterns:
+          - 'react'
+          - 'react-dom'
+          - '@types/react'
+          - '@types/react-dom'
+          - 'next'
+          - '@next/*'
+      tanstack:
+        patterns:
+          - '@tanstack/*'
+      tailwind:
+        patterns:
+          - 'tailwindcss'
+          - '@tailwindcss/*'
+          - 'tw-animate-css'
+    ignore:
+      - dependency-name: 'prisma'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@prisma/client'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [deps, ci]
+
+  - package-ecosystem: docker
+    directory: /devops/docker
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [deps, docker]

@@ -1,0 +1,20 @@
+#!/usr/bin/env sh
+
+# 1) Block staged files that look like leaked secrets / env files.
+#    .env / .env.local / *.pem / *.key — should never be committed.
+LEAKED=$(git diff --cached --name-only --diff-filter=ACM | \
+  grep -iE '(^|/)(\.env(\.[^/]+)?$|.*\.pem$|.*\.key$|.*credentials\.json$|.*secrets?\.(json|ya?ml|env)$)' | \
+  grep -viE '\.env\.example$|\.env\.sample$|\.env\.template$' || true)
+if [ -n "$LEAKED" ]; then
+  echo
+  echo "✗ Refusing to commit files that look like secrets:"
+  echo "$LEAKED" | sed 's/^/    /'
+  echo
+  echo "  If this is intentional (e.g. a sample file), rename to *.example, *.sample or *.template."
+  echo "  Otherwise: git restore --staged <file> and add to .gitignore."
+  echo
+  exit 1
+fi
+
+# 2) Format staged files via lint-staged (prettier).
+npx lint-staged

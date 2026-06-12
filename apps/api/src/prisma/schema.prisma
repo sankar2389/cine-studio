@@ -1,0 +1,879 @@
+// =====================================================
+// Cine Studio — AI-native film & video pre-production
+// =====================================================
+// Workflow stages: Write → Breakdown → Visualize → Plan → Shoot
+// =====================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =====================================================
+// AUTH & USERS
+// =====================================================
+
+enum UserRole {
+  OWNER       // org owner
+  ADMIN       // org admin
+  PRODUCER    // can create/edit projects
+  DIRECTOR    // creative lead
+  CREW        // limited project access
+  VIEWER      // read-only
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  passwordHash    String
+  name            String
+  avatarUrl       String?
+  role            UserRole  @default(PRODUCER)
+  isActive        Boolean   @default(true)
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  ownedProjects   Project[]       @relation("ProjectOwner")
+  memberships     ProjectMember[]
+  refreshTokens   RefreshToken[]
+  aiJobs          AIJob[]
+  contacts        Contact[]
+  tasks           Task[]
+  uploads         MediaAsset[]
+
+  @@index([email])
+}
+
+model RefreshToken {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash   String   @unique
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+// =====================================================
+// PROJECTS (the production)
+// =====================================================
+
+enum ProjectType {
+  FEATURE_FILM
+  SHORT_FILM
+  SERIES
+  EPISODE
+  MUSIC_VIDEO
+  COMMERCIAL
+  DOCUMENTARY
+  WEB_SERIES
+  REEL
+  OTHER
+}
+
+enum ProjectStatus {
+  DEVELOPMENT
+  PRE_PRODUCTION
+  PRODUCTION
+  POST_PRODUCTION
+  COMPLETED
+  ARCHIVED
+}
+
+model Project {
+  id            String         @id @default(cuid())
+  ownerId       String
+  owner         User           @relation("ProjectOwner", fields: [ownerId], references: [id])
+  title         String
+  slug          String         @unique
+  type          ProjectType    @default(SHORT_FILM)
+  status        ProjectStatus  @default(DEVELOPMENT)
+  logline       String?
+  synopsis      String?        @db.Text
+  genre         String[]       @default([])
+  posterUrl     String?
+  coverUrl      String?
+  shootStart    DateTime?
+  shootEnd      DateTime?
+  budgetMinor   BigInt?
+  currency      String         @default("INR")
+  visualStyleRef String?       // default reference image URL for storyboard consistency
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  members       ProjectMember[]
+  screenplays   Screenplay[]
+  scenes        Scene[]
+  characters    Character[]
+  elements      BreakdownElement[]
+  shots         Shot[]
+  storyboards   Storyboard[]
+  videoClips    VideoClip[]
+  audioClips    AudioClip[]
+  nleExports    NleExport[]
+  locations     Location[]
+  contacts      Contact[]
+  tasks         Task[]
+  callSheets    CallSheet[]
+  mediaAssets   MediaAsset[]
+  aiJobs        AIJob[]
+
+  @@index([ownerId])
+  @@index([slug])
+}
+
+model ProjectMember {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        UserRole @default(CREW)
+  createdAt   DateTime @default(now())
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+}
+
+// =====================================================
+// WRITE — Screenplay & Scenes
+// =====================================================
+
+enum ScreenplayFormat {
+  FOUNTAIN
+  FDX           // Final Draft
+  PDF
+  TXT
+  PLAIN_TEXT    // typed in editor
+}
+
+model Screenplay {
+  id            String           @id @default(cuid())
+  projectId     String
+  project       Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title         String
+  version       Int              @default(1)
+  format        ScreenplayFormat @default(PLAIN_TEXT)
+  sourceUrl     String?          // S3 URL if uploaded
+  rawText       String?          @db.Text
+  parsedAt      DateTime?
+  pageCount     Int?
+  wordCount     Int?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  scenes        Scene[]
+
+  @@index([projectId])
+}
+
+enum SceneIntExt {
+  INT
+  EXT
+  INT_EXT
+}
+
+enum SceneTimeOfDay {
+  DAY
+  NIGHT
+  DAWN
+  DUSK
+  MORNING
+  AFTERNOON
+  EVENING
+  CONTINUOUS
+  LATER
+  UNSPECIFIED
+}
+
+model Scene {
+  id              String          @id @default(cuid())
+  projectId       String
+  project         Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  screenplayId    String?
+  screenplay      Screenplay?     @relation(fields: [screenplayId], references: [id], onDelete: SetNull)
+  sceneNumber     String          // "1", "12A" — slugline-style
+  orderIndex      Int             // for sorting after renumber
+  intExt          SceneIntExt     @default(INT)
+  locationLabel   String          // slugline location, e.g. "COFFEE SHOP"
+  timeOfDay       SceneTimeOfDay  @default(UNSPECIFIED)
+  heading         String          // full slugline
+  content         String          @db.Text
+  summary         String?         @db.Text   // AI-generated 1-line summary
+  estimatedDurationSec Int?       // 1 page ≈ 60 seconds; can be AI-estimated
+  pageStart       Float?
+  pageEnd         Float?
+  scriptColor     String?         // stripboard color override
+  notes           String?         @db.Text
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  breakdowns      SceneBreakdown[]
+  shots           Shot[]
+  callSheetScenes CallSheetScene[]
+
+  @@unique([projectId, sceneNumber])
+  @@index([projectId, orderIndex])
+  @@index([screenplayId])
+}
+
+// =====================================================
+// BREAKDOWN — Characters, props, locations, etc.
+// =====================================================
+
+enum BreakdownCategory {
+  CAST
+  EXTRAS
+  STUNTS
+  VEHICLES
+  PROPS
+  WARDROBE
+  MAKEUP
+  HAIR
+  SET_DRESSING
+  GREENERY
+  ANIMALS
+  SPECIAL_EFFECTS
+  VISUAL_EFFECTS
+  SOUND_EFFECTS
+  MUSIC
+  WEAPONS
+  CAMERA
+  LIGHTING
+  GRIP
+  OTHER
+}
+
+model Character {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name          String
+  shortName     String?
+  description   String?  @db.Text
+  age           String?
+  gender        String?
+  arc           String?  @db.Text
+  visualRefUrl  String?  // reference image URL (for IP-Adapter character lock)
+  visualPromptSeed String? // canonical prompt fragment for this character
+  // Character Bible — structured visual/voice identity used by the prompt compiler.
+  // Shape: see libs/shared/ai CharacterBible type.
+  // { face: { refs: string[], description, prompt }, wardrobe: {...}, props: {...}, lighting: {...}, voice: { providerKey, modelKey, voiceId, description } }
+  visualIdentity Json?
+  // Default voice for this character (when generating dialogue audio)
+  voiceProvider  String?
+  voiceModelKey  String?
+  voiceId        String?
+  castContactId String?
+  castContact   Contact? @relation(fields: [castContactId], references: [id], onDelete: SetNull)
+  audioClips    AudioClip[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([projectId, name])
+  @@index([projectId])
+}
+
+model BreakdownElement {
+  id            String              @id @default(cuid())
+  projectId     String
+  project       Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  category      BreakdownCategory
+  name          String
+  description   String?             @db.Text
+  color         String?             // standard breakdown color
+  estimatedCostMinor BigInt?
+  notes         String?             @db.Text
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  sceneBreakdowns SceneBreakdown[]
+
+  @@unique([projectId, category, name])
+  @@index([projectId, category])
+}
+
+model SceneBreakdown {
+  id          String           @id @default(cuid())
+  sceneId     String
+  scene       Scene            @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  elementId   String
+  element     BreakdownElement @relation(fields: [elementId], references: [id], onDelete: Cascade)
+  quantity    Int              @default(1)
+  notes       String?
+
+  @@unique([sceneId, elementId])
+  @@index([sceneId])
+  @@index([elementId])
+}
+
+// =====================================================
+// VISUALIZE — Shot lists, storyboards, video clips
+// =====================================================
+
+enum ShotType {
+  EXTREME_WIDE
+  WIDE
+  FULL
+  MEDIUM_WIDE
+  MEDIUM
+  MEDIUM_CLOSE
+  CLOSE_UP
+  EXTREME_CLOSE_UP
+  POV
+  OVER_THE_SHOULDER
+  TWO_SHOT
+  GROUP
+  INSERT
+  CUTAWAY
+  AERIAL
+  OTHER
+}
+
+enum CameraAngle {
+  EYE_LEVEL
+  HIGH_ANGLE
+  LOW_ANGLE
+  DUTCH
+  BIRDS_EYE
+  WORMS_EYE
+  OVER_HEAD
+  UNDER
+  OTHER
+}
+
+enum CameraMovement {
+  STATIC
+  PAN
+  TILT
+  DOLLY
+  TRUCK
+  PEDESTAL
+  CRANE
+  HANDHELD
+  STEADICAM
+  GIMBAL
+  ZOOM
+  ARC
+  WHIP_PAN
+  OTHER
+}
+
+model Shot {
+  id              String          @id @default(cuid())
+  projectId       String
+  project         Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sceneId         String
+  scene           Scene           @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  shotNumber      String          // "1", "1A", "1B"
+  orderIndex     Int
+  type            ShotType        @default(MEDIUM)
+  angle           CameraAngle     @default(EYE_LEVEL)
+  movement        CameraMovement  @default(STATIC)
+  lensMM          Float?          // 35mm focal length equivalent
+  description     String          @db.Text
+  action          String?         @db.Text  // what happens in the shot
+  dialogue        String?         @db.Text
+  durationSec     Float?
+  characterIds    String[]        @default([])   // characters present
+  generatedPrompt String?         @db.Text       // auto-built image prompt
+  promptOverride  String?         @db.Text       // user-edited prompt
+  notes           String?         @db.Text
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  storyboards     Storyboard[]
+  videoClips      VideoClip[]
+
+  @@unique([sceneId, shotNumber])
+  @@index([projectId])
+  @@index([sceneId, orderIndex])
+}
+
+enum GenerationStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+model Storyboard {
+  id              String           @id @default(cuid())
+  projectId       String
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  shotId          String
+  shot            Shot             @relation(fields: [shotId], references: [id], onDelete: Cascade)
+  variantIndex    Int              @default(0)   // 0..N variants per shot
+  isSelected      Boolean          @default(false)
+  imageUrl        String?
+  thumbUrl        String?
+  width           Int?
+  height          Int?
+  aspectRatio     String?          // "16:9", "2.39:1", "9:16"
+  prompt          String           @db.Text
+  negativePrompt  String?          @db.Text
+  seed            BigInt?
+  guidanceScale   Float?
+  steps           Int?
+  referenceUrls   String[]         @default([])  // reference image URLs (IP-Adapter, ControlNet, etc.)
+  providerId      String           // which AI provider produced this
+  provider        AIProvider       @relation(fields: [providerId], references: [id])
+  modelKey        String           // e.g. "flux-pro-1.1", "sdxl-base-1.0"
+  status          GenerationStatus @default(PENDING)
+  errorMessage    String?
+  costUsd         Float?
+  jobId           String?          @unique
+  job             AIJob?           @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  videoClips      VideoClip[]
+
+  @@index([projectId])
+  @@index([shotId])
+}
+
+enum VideoClipSource {
+  IMAGE_TO_VIDEO
+  TEXT_TO_VIDEO
+  IMAGE_INTERPOLATION    // start+end image
+  REFERENCE_TO_VIDEO     // motion reference
+}
+
+model VideoClip {
+  id              String           @id @default(cuid())
+  projectId       String
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  shotId          String?
+  shot            Shot?            @relation(fields: [shotId], references: [id], onDelete: Cascade)
+  storyboardId    String?
+  storyboard      Storyboard?      @relation(fields: [storyboardId], references: [id], onDelete: SetNull)
+  // Versioning: every regenerate creates a new VideoClip row. variantIndex is
+  // monotonically increasing per shot; isSelected marks which one is used downstream.
+  variantIndex    Int              @default(0)
+  isSelected      Boolean          @default(false)
+  source          VideoClipSource  @default(IMAGE_TO_VIDEO)
+  videoUrl        String?
+  thumbUrl        String?
+  posterUrl       String?
+  durationSec     Float?
+  width           Int?
+  height          Int?
+  fps             Int?
+  prompt          String?          @db.Text
+  motionPrompt    String?          @db.Text     // camera motion instruction (Higgsfield-style)
+  startImageUrl   String?
+  endImageUrl     String?
+  referenceUrls   String[]         @default([])
+  seed            BigInt?
+  providerId      String
+  provider        AIProvider       @relation(fields: [providerId], references: [id])
+  modelKey        String           // e.g. "kling-2.0", "runway-gen3", "higgsfield-soul"
+  status          GenerationStatus @default(PENDING)
+  errorMessage    String?
+  costUsd         Float?
+  jobId           String?          @unique
+  job             AIJob?           @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([projectId])
+  @@index([shotId])
+}
+
+// =====================================================
+// PLAN — Contacts, locations, tasks
+// =====================================================
+
+enum ContactType {
+  CAST
+  CREW
+  VENDOR
+  CLIENT
+  AGENCY
+  OTHER
+}
+
+model Contact {
+  id          String      @id @default(cuid())
+  ownerId     String
+  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  projectId   String?
+  project     Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  type        ContactType @default(CREW)
+  name        String
+  role        String?
+  department  String?
+  email       String?
+  phone       String?
+  agency      String?
+  rate        String?
+  notes       String?     @db.Text
+  avatarUrl   String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  characters  Character[]
+  callSheetContacts CallSheetContact[]
+
+  @@index([ownerId])
+  @@index([projectId])
+}
+
+model Location {
+  id              String   @id @default(cuid())
+  projectId       String
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name            String
+  address         String?
+  city            String?
+  state           String?
+  country         String?  @default("India")
+  postalCode      String?
+  latitude        Float?
+  longitude       Float?
+  contactName     String?
+  contactPhone    String?
+  parkingNotes    String?  @db.Text
+  notes           String?  @db.Text
+  imageUrls       String[] @default([])
+  permitRequired  Boolean  @default(false)
+  permitStatus    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  callSheets      CallSheet[]
+
+  @@index([projectId])
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  REVIEW
+  DONE
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model Task {
+  id          String        @id @default(cuid())
+  projectId   String?
+  project     Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  assigneeId  String?
+  assignee    User?         @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  title       String
+  description String?       @db.Text
+  status      TaskStatus    @default(TODO)
+  priority    TaskPriority  @default(MEDIUM)
+  dueAt       DateTime?
+  completedAt DateTime?
+  tags        String[]      @default([])
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([projectId])
+  @@index([assigneeId])
+}
+
+// =====================================================
+// SHOOT — Call sheets
+// =====================================================
+
+model CallSheet {
+  id              String   @id @default(cuid())
+  projectId       String
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  shootDay        Int
+  shootDate       DateTime
+  generalCallTime DateTime?
+  locationId      String?
+  location        Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  weatherSummary  String?
+  sunrise         DateTime?
+  sunset          DateTime?
+  nearestHospital String?
+  notes           String?  @db.Text
+  pdfUrl          String?
+  isAIGenerated   Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  scenes          CallSheetScene[]
+  contacts        CallSheetContact[]
+
+  @@unique([projectId, shootDay])
+  @@index([projectId])
+}
+
+model CallSheetScene {
+  id            String    @id @default(cuid())
+  callSheetId   String
+  callSheet     CallSheet @relation(fields: [callSheetId], references: [id], onDelete: Cascade)
+  sceneId       String
+  scene         Scene     @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  orderIndex    Int       @default(0)
+
+  @@unique([callSheetId, sceneId])
+  @@index([callSheetId])
+}
+
+model CallSheetContact {
+  id            String    @id @default(cuid())
+  callSheetId   String
+  callSheet     CallSheet @relation(fields: [callSheetId], references: [id], onDelete: Cascade)
+  contactId     String
+  contact       Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  callTime      DateTime?
+  notes         String?
+
+  @@unique([callSheetId, contactId])
+  @@index([callSheetId])
+}
+
+// =====================================================
+// MEDIA ASSETS (S3/MinIO-backed)
+// =====================================================
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+  AUDIO
+  DOCUMENT
+  STORYBOARD_REFERENCE
+  CHARACTER_REFERENCE
+  STYLE_REFERENCE
+  GENERATED_IMAGE
+  GENERATED_VIDEO
+  OTHER
+}
+
+model MediaAsset {
+  id            String    @id @default(cuid())
+  projectId     String?
+  project       Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  uploaderId    String
+  uploader      User      @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  kind          MediaKind @default(IMAGE)
+  filename      String
+  mimeType      String
+  byteSize      Int
+  s3Key         String    @unique
+  url           String
+  thumbUrl      String?
+  width         Int?
+  height        Int?
+  durationSec   Float?
+  tags          String[]  @default([])
+  metadata      Json?
+  createdAt     DateTime  @default(now())
+
+  @@index([projectId])
+  @@index([uploaderId])
+}
+
+// =====================================================
+// AI PROVIDERS & JOBS
+// =====================================================
+
+enum AICapability {
+  TEXT
+  IMAGE
+  IMAGE_EDIT
+  IMAGE_TO_IMAGE
+  IMAGE_TO_VIDEO
+  TEXT_TO_VIDEO
+  VIDEO_TO_VIDEO
+  AUDIO
+  TTS
+  STT
+  EMBEDDING
+  MUSIC
+  SFX
+  VOICE_CLONE
+}
+
+enum AudioKind {
+  VOICEOVER       // narration / dialogue
+  DIALOGUE        // character-specific dialogue
+  MUSIC           // score / music bed
+  SFX             // one-shot sound effect
+  AMBIENT         // ambience / room tone
+}
+
+model AudioClip {
+  id              String           @id @default(cuid())
+  projectId       String
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sceneId         String?
+  shotId          String?
+  characterId     String?
+  character       Character?       @relation(fields: [characterId], references: [id], onDelete: SetNull)
+  kind            AudioKind        @default(VOICEOVER)
+  text            String?          @db.Text         // for TTS — the script
+  prompt          String?          @db.Text         // for music / SFX
+  audioUrl        String?
+  durationSec     Float?
+  isSelected      Boolean          @default(false)
+  variantIndex    Int              @default(0)
+  providerId      String
+  provider        AIProvider       @relation(fields: [providerId], references: [id])
+  modelKey        String
+  voiceId         String?          // ElevenLabs voice id, etc.
+  status          GenerationStatus @default(PENDING)
+  errorMessage    String?
+  costUsd         Float?
+  jobId           String?          @unique
+  job             AIJob?           @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([projectId, kind])
+  @@index([shotId])
+  @@index([characterId])
+}
+
+enum NleExportFormat {
+  FCPXML        // Final Cut Pro X / DaVinci Resolve / Premiere via import
+  CAPCUT_JSON   // CapCut / Jianying draft (best-effort)
+  EDL           // Edit Decision List — basic CMX 3600
+}
+
+model NleExport {
+  id          String          @id @default(cuid())
+  projectId   String
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  format      NleExportFormat
+  fileUrl     String?
+  fileSize    Int?
+  clipCount   Int?
+  audioCount  Int?
+  totalDurSec Float?
+  errorMessage String?
+  createdAt   DateTime        @default(now())
+
+  @@index([projectId])
+}
+
+model AIProvider {
+  id           String         @id @default(cuid())
+  key          String         @unique   // "fal", "replicate", "runway", "higgsfield", ...
+  displayName  String
+  isEnabled    Boolean        @default(true)
+  capabilities AICapability[] @default([])
+  apiBaseUrl   String?
+  // API key NOT stored in DB — read from env via provider key.
+  // Per-org keys (future) can be added in a separate encrypted table.
+  iconUrl      String?
+  docsUrl      String?
+  notes        String?
+  models       AIModel[]
+  storyboards  Storyboard[]
+  videoClips   VideoClip[]
+  audioClips   AudioClip[]
+  jobs         AIJob[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model AIModel {
+  id              String         @id @default(cuid())
+  providerId      String
+  provider        AIProvider     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  modelKey        String         // provider-native model id
+  displayName     String
+  capability      AICapability
+  isDefault       Boolean        @default(false)
+  isEnabled       Boolean        @default(true)
+  supportsRefImage Boolean       @default(false)
+  supportsMotion  Boolean        @default(false)
+  maxDurationSec  Float?
+  maxWidth        Int?
+  maxHeight       Int?
+  pricingUsdPerCall Float?
+  pricingUsdPerSec  Float?
+  metadata        Json?
+
+  @@unique([providerId, modelKey])
+  @@index([capability, isEnabled])
+}
+
+enum AIJobKind {
+  SCREENPLAY_PARSE
+  SCENE_SUMMARIZE
+  BREAKDOWN_EXTRACT
+  SHOT_LIST_GENERATE
+  PROMPT_BUILD
+  STORYBOARD_GENERATE
+  VIDEO_GENERATE
+  AUDIO_GENERATE
+  CALL_SHEET_DRAFT
+  GENERIC_LLM
+}
+
+model AIJob {
+  id            String           @id @default(cuid())
+  kind          AIJobKind
+  projectId     String?
+  project       Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  userId        String
+  user          User             @relation(fields: [userId], references: [id])
+  providerId    String?
+  provider      AIProvider?      @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  modelKey      String?
+  externalJobId String?          // provider-side job id for polling
+  status        GenerationStatus @default(PENDING)
+  inputJson     Json
+  outputJson    Json?
+  errorMessage  String?
+  costUsd       Float?
+  durationMs    Int?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  storyboard    Storyboard?
+  videoClip     VideoClip?
+  audioClip     AudioClip?
+
+  @@index([projectId, kind])
+  @@index([status])
+  @@index([userId])
+}
+
+// =====================================================
+// AUDIT
+// =====================================================
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  action      String
+  resource    String
+  resourceId  String?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([resource, resourceId])
+  @@index([createdAt])
+}

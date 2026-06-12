@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cine-postgres
+    environment:
+      POSTGRES_USER: cinestudio
+      POSTGRES_PASSWORD: cinestudio
+      POSTGRES_DB: cinestudio
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: cine-redis
+    ports:
+      - '6379:6379'
+
+  minio:
+    image: minio/minio:latest
+    container_name: cine-minio
+    environment:
+      MINIO_ROOT_USER: cinestudio
+      MINIO_ROOT_PASSWORD: cinestudio
+    command: server /data --console-address ":9001"
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - miniodata:/data
+
+volumes:
+  pgdata:
+  miniodata:

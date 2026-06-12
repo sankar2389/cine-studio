@@ -1,0 +1,10 @@
+{
+  "name": "@cine-studio/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cine Studio MCP server — drive the platform from Claude Code / Cursor",
+  "main": "../../dist/apps/mcp/src/main.js",
+  "bin": {
+    "cine-studio-mcp": "../../dist/apps/mcp/src/main.js"
+  }
+}

@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+
+# 1) Block AI-attribution lines in commit messages.
+#    Keeps git history attributed to humans only.
+if grep -qiE '^(Co-Authored-By:.*(Claude|Anthropic|GPT|Copilot|Cursor|Codex|Gemini|AI))|(Generated[- ]with[- ](Claude|GPT|Anthropic|Cursor|Copilot))' "$1"; then
+  echo
+  echo "✗ Commit message contains an AI co-author / generator attribution line."
+  echo "  Cine Studio attributes commits to humans only."
+  echo "  Remove any 'Co-Authored-By: Claude/AI/...' or 'Generated with ...' lines and try again."
+  echo
+  exit 1
+fi
+
+# 2) Conventional Commits via commitlint.
+npx --no -- commitlint --edit "$1"

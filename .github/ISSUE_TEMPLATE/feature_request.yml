@@ -1,0 +1,58 @@
+name: Feature request
+description: Suggest something new
+labels: [enhancement, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell us the **user problem** first; the proposed solution second. Features
+        without a clear user problem rarely ship.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: Whose workflow is broken or missing, and how
+      placeholder: |
+        "When I'm reviewing storyboards I have to keep clicking between the shot
+        list and the boards page — losing context every time. There's no way to
+        scrub through a scene's boards side-by-side."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you'd like to see
+      description: Concrete sketch — pages, fields, API endpoints, AI providers
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which area
+      options:
+        - Write (screenplay editor, import)
+        - Breakdown (characters, elements, sides, stripboard)
+        - Visualize (shots, storyboards, video, audio)
+        - Plan (contacts, tasks, calendar, media)
+        - Shoot (call sheets, locations, NLE export)
+        - AI provider integration
+        - Workspace / Workflow
+        - API / SDK / MCP
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: What's the workaround today, and why isn't it good enough?
+
+  - type: textarea
+    id: refs
+    attributes:
+      label: Reference links
+      description: Tweets, other tools doing it well, papers, GitHub repos

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/your-org/cine-studio/tree/main/docs
+    about: Browse the long-form docs (architecture, workflows, providers, API reference).
+  - name: Discussion / question
+    url: https://github.com/your-org/cine-studio/discussions
+    about: For open-ended questions and design discussions. Use issues only for actionable bugs / features.

@@ -1,0 +1,9 @@
+{
+  "name": "@cine-studio/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/main/index.js",
+  "description": "Cine Studio Desktop — AI-native film & video pre-production",
+  "author": "Cine Studio",
+  "license": "MIT"
+}

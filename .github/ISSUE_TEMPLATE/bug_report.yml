@@ -1,0 +1,98 @@
+name: Bug report
+description: Something is broken
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please fill in everything below — issues without
+        repro steps are unactionable and will be closed.
+
+  - type: input
+    id: summary
+    attributes:
+      label: Summary
+      description: One sentence — what's broken
+      placeholder: "Storyboard generation returns 500 when provider is fal.ai"
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Exact sequence that triggers the bug
+      placeholder: |
+        1. Load Interstellar demo
+        2. Open Visualize → Storyboards
+        3. Click Generate on shot 1
+        4. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      placeholder: "Storyboard row goes from PENDING → RUNNING → SUCCEEDED with the image URL"
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include the API log line (run `yarn start:api` and grep stderr) + browser console error
+      render: shell
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where in the app
+      options:
+        - API (apps/api)
+        - Web (apps/web)
+        - Desktop (apps/desktop)
+        - MCP server (apps/mcp)
+        - WYSIWYG editor
+        - AI provider adapter
+        - BullMQ pipeline
+        - Other / unsure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Which AI provider (if relevant)
+      options:
+        - Not provider-related
+        - fal
+        - replicate
+        - anthropic
+        - openai
+        - runway
+        - luma
+        - higgsfield
+        - kling
+        - pika
+        - elevenlabs
+        - comfyui
+        - other
+
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS + Node + Yarn versions
+      placeholder: "macOS 15.1, Node 20.17.0, Yarn 1.22.22"
+    validations:
+      required: true
+
+  - type: textarea
+    id: extras
+    attributes:
+      label: Anything else
+      description: Screenshots, screenplay sample, .env settings (REDACT keys)
