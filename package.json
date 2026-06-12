@@ -114,7 +114,7 @@
     "@nestjs/cli": "^11.0.16",
     "@nestjs/schematics": "^11.0.9",
     "@nestjs/testing": "^11.1.16",
-    "@nx/eslint-plugin": "19.8.0",
+    "@nx/eslint-plugin": "22.7.5",
     "@nx/jest": "19.8.0",
     "@nx/js": "19.8.0",
     "@nx/nest": "19.8.0",
