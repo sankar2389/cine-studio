@@ -17,6 +17,8 @@ swappable AI: 21 providers behind a single interface, generate storyboards
 from your screenplay, animate them, then export to Final Cut Pro, CapCut or
 EDL — without leaving the tool.
 
+![Cine Studio — home with the 5-stage workflow](docs/screenshots/hero.png)
+
 ---
 
 ## What's inside
@@ -32,6 +34,20 @@ EDL — without leaving the tool.
 Drive the whole thing from Claude Code or Cursor via the bundled
 [**MCP server**](docs/18-mcp-server.md) — 29 tools + 4 resource URIs per
 project, stdio transport.
+
+## In action
+
+Sample project bundled — click **Load Interstellar sample** to get the
+367-scene screenplay pre-loaded with 10 contacts, 7 locations, 5 tasks.
+
+|                                                                                                                                                                         |                                                                                                                                                              |
+| :---------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------: |
+|                                             ![Projects list — Interstellar (sample) loaded](docs/screenshots/projects.png)                                              |                                ![Project dashboard — 367 scenes parsed, workflow tracker](docs/screenshots/sample_script.png)                                |
+|                                                  **Projects list.** Open the bundled sample or start a new production.                                                  | **Project dashboard.** Workflow tracker on the left tells you what's done and what's next; KPI cards count scenes, characters, shots, boards, clips, sheets. |
+|                                     ![Screenplay WYSIWYG editor — Lexical, Fountain round-trip](docs/screenshots/script_editor.png)                                     |                             ![Stripboard — scenes grouped by location, colored by time of day](docs/screenshots/stripboard.png)                              |
+| **Lexical WYSIWYG editor.** Tab cycles element types, INT./EXT. auto-detects sluglines, Fountain round-trip, scene navigator on the right, optional sepia "Paper" mode. |                          **Stripboard.** Scenes grouped by location, colored by time of day — the planning view AD's actually use.                           |
+|                                               ![Sides — per-scene extract for actor handouts](docs/screenshots/sides.png)                                               |                                                                                                                                                              |
+|                            **Sides.** Per-scene extracts for actors and shoot-day handouts — click any scene to preview content + CAST tags.                            |                                                                                                                                                              |
 
 ## Quick start
 
